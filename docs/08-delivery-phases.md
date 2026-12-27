@@ -327,14 +327,14 @@ Exit criteria:
 **Checklist**
 
 - [x] Message draft repository with lead/brief/site linkage and Calendly detection (`core/messages.py`).
-- [x] NSA messages page with per-lead draft summaries and workspace component (`apps/web/src/app/nsa/messages/page.tsx`, `components/message-drafts-workspace`).
-- [ ] Tone/CTA controls exposed in the UI for manual tuning.
-- [ ] Channel-specific delivery states (WhatsApp, LinkedIn, email) with status transitions.
-- [ ] Copy review UI referencing the actual preview rather than static strings.
+- [x] Messages page with per-lead draft summaries and workspace component (`apps/web/src/app/app/messages/page.tsx`, `components/message-drafts-workspace`).
+- [x] Tone/CTA controls exposed in the UI for manual tuning.
+- [x] Channel-specific delivery states (WhatsApp, LinkedIn, email) with status transitions.
+- [x] Copy review UI referencing the actual preview rather than static strings.
 
 **Details**
 
-Drafts can be generated and edited, but the surrounding operator experience (tone presets, channel-specific tweaks, ready-to-send states) is still rudimentary. Integrating the site preview and brief context directly into the editing surface will satisfy the remaining items.
+Drafts are generated per channel by the LLM with fallback copy, edited with tone presets, custom tone, CTA variant/position, and Calendly controls, and move through draft → edited → ready → sent states with reset support. The workspace loads the selected lead's approved brief and site variants directly, so generate actions, preview links, and copy review always reference the live preview. Channel character limits from `/messages/channels/{channel}/config` render as a live counter in the editor and are enforced by ready validation on the backend, covered by `tests/test_message_drafts.py`.
 
 ## Phase 15: Premium Preview Delivery and Refinement
 

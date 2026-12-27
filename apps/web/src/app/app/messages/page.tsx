@@ -6,12 +6,12 @@ import { MessageDraftsWorkspace } from "@/components/message-drafts-workspace";
 import { PageFrame } from "@/components/shell/page-frame";
 import { listLeads } from "@/lib/api/leads";
 import { listMessageDrafts } from "@/lib/api/messages";
-import type { LeadListItem, MessageDraft } from "@/lib/types";
+import type { GeneratedSite, LeadListItem, MasterBrief, MessageDraft } from "@/lib/types";
 
 type MessageLeadSummary = {
   lead: LeadListItem;
-  brief: null;
-  site: null;
+  brief: MasterBrief | null;
+  site: GeneratedSite | null;
   drafts: MessageDraft[];
 };
 

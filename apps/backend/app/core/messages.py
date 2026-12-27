@@ -563,6 +563,14 @@ Write the message now. Be specific, not generic. Reference their actual business
             errors.append("Body is required")
         if not draft.ctaPrimaryHref:
             errors.append("Primary CTA link is required")
+        channel_config = get_channel_config(draft.deliveryChannel)
+        character_limit = int(channel_config["characterLimit"])
+        content_length = len(draft.subject) + len(draft.body)
+        if content_length > character_limit:
+            errors.append(
+                f"Message exceeds the {draft.deliveryChannel} limit of"
+                f" {character_limit} characters"
+            )
         return len(errors) == 0, errors
 
     async def get_preview_context(self, draft_id: str) -> dict[str, Any] | None:

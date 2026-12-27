@@ -14,14 +14,20 @@ import {
   bulkGenerateMessageDrafts,
   copyMessageDraft,
   createMessageDraft,
+  getChannelConfig,
+  getCtaVariants,
   getPreviewContext,
+  getTonePresets,
   listMessageDrafts,
   markMessageDraftReady,
   markMessageSent,
   resetMessageToDraft,
   updateMessageDraft,
 } from "@/lib/api/messages";
+import { getLeadMasterBrief } from "@/lib/api/leads";
+import { getVariantsForLead } from "@/lib/api/sites";
 import type {
+  ChannelConfig,
   CtaVariant,
   DeliveryChannel,
   GeneratedSite,
@@ -30,19 +36,6 @@ import type {
   MessageDraft,
   TonePreset,
 } from "@/lib/types";
-
-const TONE_PRESETS: TonePreset[] = [
-  { id: "professional", name: "Professional", description: "Formal and business-focused tone", example: "I hope this message finds you well. I would like to discuss…" },
-  { id: "casual", name: "Casual", description: "Relaxed and conversational tone", example: "Hey! Just wanted to reach out about…" },
-  { id: "urgent", name: "Urgent", description: "Time-sensitive and action-oriented tone", example: "Quick update - time is of the essence for…" },
-  { id: "friendly", name: "Friendly", description: "Warm and approachable tone", example: "Hi there! I'm excited to share with you…" },
-];
-
-const CTA_VARIANTS: CtaVariant[] = [
-  { id: "primary", name: "Primary CTA", description: "Main call-to-action for the message", label: "Review the preview", position: "bottom" },
-  { id: "secondary", name: "Secondary CTA", description: "Alternative call-to-action", label: "See source notes", position: "bottom" },
-  { id: "tertiary", name: "Tertiary CTA", description: "Additional call-to-action option", label: "Learn more", position: "inline" },
-];
 import { cn } from "@/lib/utils";
 
 type MessageLeadSummary = {
@@ -50,6 +43,11 @@ type MessageLeadSummary = {
   brief: MasterBrief | null;
   site: GeneratedSite | null;
   drafts: MessageDraft[];
+};
+
+type LeadContext = {
+  brief: MasterBrief | null;
+  site: GeneratedSite | null;
 };
 
 type MessageDraftsWorkspaceProps = {
@@ -111,6 +109,10 @@ export function MessageDraftsWorkspace({ leadSummaries }: MessageDraftsWorkspace
     () => Object.fromEntries(leadSummaries.map((e) => [e.lead.id, e.drafts]))
   );
   const [previewContexts, setPreviewContexts] = useState<Record<string, unknown>>({});
+  const [leadContexts, setLeadContexts] = useState<Record<string, LeadContext>>({});
+  const [tonePresets, setTonePresets] = useState<TonePreset[]>([]);
+  const [ctaVariants, setCtaVariants] = useState<CtaVariant[]>([]);
+  const [channelConfigs, setChannelConfigs] = useState<Record<string, ChannelConfig>>({});
 
   const allDrafts = useMemo(() => Object.values(draftState).flat(), [draftState]);
 
@@ -124,10 +126,49 @@ export function MessageDraftsWorkspace({ leadSummaries }: MessageDraftsWorkspace
     });
   }, [leadSummaries, draftState, search, filterStatus]);
 
-  const selectedEntry = useMemo(
-    () => leadSummaries.find((e) => e.lead.id === selectedLeadId) ?? null,
-    [leadSummaries, selectedLeadId]
-  );
+  const selectedEntry = useMemo(() => {
+    const entry =
+      leadSummaries.find((e) => e.lead.id === selectedLeadId) ?? null;
+    if (!entry || !selectedLeadId) return null;
+    const context = leadContexts[selectedLeadId];
+    return context ? { ...entry, brief: context.brief, site: context.site } : entry;
+  }, [leadSummaries, selectedLeadId, leadContexts]);
+
+  const contextLoading = !!selectedLeadId && !(selectedLeadId in leadContexts);
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([getTonePresets(), getCtaVariants()])
+      .then(([presets, variants]) => {
+        if (!mounted) return;
+        setTonePresets(presets);
+        setCtaVariants(variants);
+      })
+      .catch(console.error);
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedLeadId || selectedLeadId in leadContexts) return;
+    let mounted = true;
+    Promise.all([
+      getLeadMasterBrief(selectedLeadId),
+      getVariantsForLead(selectedLeadId),
+    ])
+      .then(([brief, variants]) => {
+        if (!mounted) return;
+        setLeadContexts((prev) => ({
+          ...prev,
+          [selectedLeadId]: { brief, site: variants[0] ?? null },
+        }));
+      })
+      .catch(console.error);
+    return () => {
+      mounted = false;
+    };
+  }, [selectedLeadId, leadContexts]);
 
   const activeDraft = useMemo(() => {
     if (!selectedLeadId) return null;
@@ -142,6 +183,32 @@ export function MessageDraftsWorkspace({ leadSummaries }: MessageDraftsWorkspace
       .then((ctx) => setPreviewContexts((prev) => ({ ...prev, [activeDraftId]: ctx })))
       .catch(console.error);
   }, [activeDraftId]);
+
+  const activeDeliveryChannel = activeDraft?.deliveryChannel;
+  useEffect(() => {
+    if (!activeDeliveryChannel || activeDeliveryChannel in channelConfigs) return;
+    let mounted = true;
+    getChannelConfig(activeDeliveryChannel)
+      .then((config) => {
+        if (mounted) {
+          setChannelConfigs((prev) => ({ ...prev, [activeDeliveryChannel]: config }));
+        }
+      })
+      .catch(console.error);
+    return () => {
+      mounted = false;
+    };
+  }, [activeDeliveryChannel, channelConfigs]);
+
+  const activeChannelConfig = activeDraft
+    ? channelConfigs[activeDraft.deliveryChannel]
+    : undefined;
+  const contentLength = activeDraft
+    ? activeDraft.subject.length + activeDraft.body.length
+    : 0;
+  const overChannelLimit = activeChannelConfig
+    ? contentLength > activeChannelConfig.characterLimit
+    : false;
 
   function showNotice(type: "ok" | "err", text: string) {
     setNotice({ type, text });
@@ -486,8 +553,12 @@ export function MessageDraftsWorkspace({ leadSummaries }: MessageDraftsWorkspace
 
             {/* Workspace body */}
             <div className="flex-1 overflow-y-auto px-6 py-4">
-              {/* Brief not ready */}
-              {selectedEntry.brief === null && !activeDraft ? (
+              {/* Lead context loading */}
+              {contextLoading ? (
+                <div className="py-10 text-center text-sm text-muted">
+                  Loading lead context…
+                </div>
+              ) : selectedEntry.brief === null && !activeDraft ? (
                 <EmptyState
                   title="No brief found"
                   description="The brief could not be loaded. Check the lead detail page to create or approve one."
@@ -581,7 +652,7 @@ export function MessageDraftsWorkspace({ leadSummaries }: MessageDraftsWorkspace
                         onChange={(e) => patchActiveDraft({ tonePreset: e.target.value || null })}
                       >
                         <option value="">None</option>
-                        {TONE_PRESETS.map((p) => (
+                        {tonePresets.map((p) => (
                           <option key={p.id} value={p.id}>{p.name}</option>
                         ))}
                       </Select>
@@ -599,7 +670,7 @@ export function MessageDraftsWorkspace({ leadSummaries }: MessageDraftsWorkspace
                         onChange={(e) => patchActiveDraft({ ctaVariant: e.target.value || null })}
                       >
                         <option value="">None</option>
-                        {CTA_VARIANTS.map((v) => (
+                        {ctaVariants.map((v) => (
                           <option key={v.id} value={v.id}>{v.name}</option>
                         ))}
                       </Select>
@@ -679,6 +750,20 @@ export function MessageDraftsWorkspace({ leadSummaries }: MessageDraftsWorkspace
                           </button>
                         )}
                       </div>
+                      {activeChannelConfig && (
+                        <div
+                          className={cn(
+                            "text-[11px]",
+                            overChannelLimit
+                              ? "font-medium text-red-400"
+                              : "text-muted"
+                          )}
+                        >
+                          {contentLength} / {activeChannelConfig.characterLimit} characters for{" "}
+                          {activeDraft.deliveryChannel}
+                          {overChannelLimit ? " — trim before marking ready" : ""}
+                        </div>
+                      )}
                     </div>
                   </FieldRow>
 
@@ -745,7 +830,7 @@ export function MessageDraftsWorkspace({ leadSummaries }: MessageDraftsWorkspace
                       <Button
                         type="button"
                         variant="secondary"
-                        disabled={pendingId === activeDraft.id}
+                        disabled={pendingId === activeDraft.id || overChannelLimit}
                         onClick={() => void handleMarkReady(activeDraft.id, selectedEntry.lead.id)}
                       >
                         Mark ready →

@@ -1127,6 +1127,14 @@ export type CtaVariant = {
   position: string;
 };
 
+export type ChannelConfig = {
+  characterLimit: number;
+  formatting: string;
+  supportsHtml: boolean;
+  supportsLinks: boolean;
+  description: string;
+};
+
 export type PreviewContextResponse = {
   draftId: string;
   leadId: string;
