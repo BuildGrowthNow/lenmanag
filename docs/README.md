@@ -29,3 +29,4 @@ The core workflow is:
 - [14. Success Metrics and Analytics](./14-success-metrics-and-analytics.md)
 - [Phase 15 Implementation Prompt](./phase-15-implementation-prompt.md)
 - [Phase 16 Implementation Prompt](./phase-16-implementation-prompt.md)
+- [Phase 17 Implementation Prompt](./phase-17-implementation-prompt.md)
