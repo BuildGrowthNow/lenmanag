@@ -1253,6 +1253,7 @@ export type LeadListItem = {
   industry: string | null;
   notes: string | null;
   missingFields: string[];
+  duplicateMergeCount: number;
   version: number;
   latestJob: LeadJobSummary | null;
   redesignSlug: string | null;
@@ -1282,6 +1283,7 @@ export type LeadDetail = {
   industry: string | null;
   notes: string | null;
   missingFields: string[];
+  duplicateMergeCount: number;
   version: number;
   latestJob: LeadJobSummary | null;
   jobs: LeadJobSummary[];

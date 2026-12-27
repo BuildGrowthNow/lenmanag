@@ -20,7 +20,12 @@ from app.core.asset_utils import (
 )
 from app.core.llm import get_llm_client
 from app.core.source_content import source_content_policy
-from app.core.generation_policy import apply_brief_policy, brand_color_policy, primary_brand_cue, normalize_color
+from app.core.generation_policy import (
+    apply_brief_policy,
+    brand_color_policy,
+    primary_brand_cue,
+    normalize_color,
+)
 from app.core.variant_strategy import get_variant_strategy
 from app.schemas.brief import (
     BrandAssets,
@@ -487,7 +492,9 @@ def _build_master_brief_from_response(
         colors = [c for c in extraction.brandAssetCues if c.assetType == "color"]
         if colors:
             primary_cue = primary_brand_cue(extraction)
-            brand_assets.primaryColor = normalize_color(primary_cue.value) if primary_cue else None
+            brand_assets.primaryColor = (
+                normalize_color(primary_cue.value) if primary_cue else None
+            )
             if len(colors) > 1:
                 brand_assets.secondaryColor = colors[1].value
 

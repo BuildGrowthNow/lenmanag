@@ -15,7 +15,16 @@ from typing import Any
 import boto3
 from app.core.compiler_client import CompilerError, get_compiler_client
 from app.core.config import get_settings
-from app.core.generation_policy import FOOTER_YEAR_POLICY, apply_brief_policy, brand_color_policy, enforce_html_footer_year, enforce_source_footer_year, enforce_html_testimonials, static_safety_css, validate_testimonial_source
+from app.core.generation_policy import (
+    FOOTER_YEAR_POLICY,
+    apply_brief_policy,
+    brand_color_policy,
+    enforce_html_footer_year,
+    enforce_source_footer_year,
+    enforce_html_testimonials,
+    static_safety_css,
+    validate_testimonial_source,
+)
 from app.core.llm import get_llm_client
 from app.schemas.brief import MasterBrief
 from app.schemas.extraction import ExtractionSnapshot
@@ -25,7 +34,12 @@ logger = logging.getLogger(__name__)
 MAX_COMPILATION_RETRIES = 3
 
 
-def _upload_bundle_to_s3(bundle_code: str, css_code: str | None, site_id: str, extraction: ExtractionSnapshot | None = None) -> str:
+def _upload_bundle_to_s3(
+    bundle_code: str,
+    css_code: str | None,
+    site_id: str,
+    extraction: ExtractionSnapshot | None = None,
+) -> str:
     """
     Upload compiled bundle to S3 and return public URL.
 
@@ -52,7 +66,12 @@ def _upload_bundle_to_s3(bundle_code: str, css_code: str | None, site_id: str, e
     prefix = settings.asset_s3_prefix or "lenmanag/"
     bundle_key = f"{prefix}bundles/{site_id}/bundle.js"
     safety_css = json.dumps(static_safety_css(extraction))
-    bundle_code = "(() => { const style = document.getElementById('lenquant-generation-safety') || document.createElement('style'); style.id = 'lenquant-generation-safety'; style.textContent = " + safety_css + "; document.head.appendChild(style); })();\n" + bundle_code
+    bundle_code = (
+        "(() => { const style = document.getElementById('lenquant-generation-safety') || document.createElement('style'); style.id = 'lenquant-generation-safety'; style.textContent = "
+        + safety_css
+        + "; document.head.appendChild(style); })();\n"
+        + bundle_code
+    )
 
     # Upload JS bundle
     s3_client.put_object(
@@ -137,7 +156,9 @@ async def generate_landing_page_code(
     source_code = enforce_source_footer_year(_extract_tsx_code(response))
 
     # Validate syntax — retry with feedback if validation fails
-    validation_errors = _validate_tsx_source(source_code) + validate_testimonial_source(source_code, extraction)
+    validation_errors = _validate_tsx_source(source_code) + validate_testimonial_source(
+        source_code, extraction
+    )
     if validation_errors:
         logger.warning(f"TSX validation errors on first attempt: {validation_errors}")
         source_code = await _retry_generation_with_validation_feedback(
@@ -148,7 +169,9 @@ async def generate_landing_page_code(
             extraction=extraction,
         )
         # Re-validate after retry
-        final_errors = _validate_tsx_source(source_code) + validate_testimonial_source(source_code, extraction)
+        final_errors = _validate_tsx_source(source_code) + validate_testimonial_source(
+            source_code, extraction
+        )
         if final_errors:
             logger.error(f"TSX validation still failing after retry: {final_errors}")
             return {
@@ -183,7 +206,9 @@ async def generate_landing_page_code(
                 }
 
             try:
-                bundle_url = _upload_bundle_to_s3(bundle_code, css_code, site_id, extraction)
+                bundle_url = _upload_bundle_to_s3(
+                    bundle_code, css_code, site_id, extraction
+                )
             except Exception as upload_error:
                 logger.error(
                     f"Failed to upload bundle for site {site_id}: {upload_error}"
@@ -231,7 +256,11 @@ def _build_generation_prompt(
     """Build the main generation prompt — leads with inspiration, not restrictions."""
     # Extract brand tokens
     master_brief = apply_brief_policy(master_brief, extraction)
-    brand_section = _build_brand_tokens_section(master_brief, extraction) + "\n" + brand_color_policy(extraction)
+    brand_section = (
+        _build_brand_tokens_section(master_brief, extraction)
+        + "\n"
+        + brand_color_policy(extraction)
+    )
 
     # Extract content sections
     extracted_testimonials = [
@@ -269,7 +298,12 @@ def _build_generation_prompt(
         ]
     )
 
-    testimonial_policy = _testimonial_policy(extraction) + "\n" + brand_color_policy(extraction) + "\nMark every primary CTA with data-primary-cta and the hero headline with data-hero-headline. Content must be readable before animations and when motion is reduced."
+    testimonial_policy = (
+        _testimonial_policy(extraction)
+        + "\n"
+        + brand_color_policy(extraction)
+        + "\nMark every primary CTA with data-primary-cta and the hero headline with data-hero-headline. Content must be readable before animations and when motion is reduced."
+    )
 
     # Build creative direction section if available
     creative_section = ""
@@ -847,7 +881,9 @@ Do NOT simplify or remove animations/effects just to fix validation errors.
         )
 
         fixed_code = enforce_source_footer_year(_extract_tsx_code(response))
-        new_errors = _validate_tsx_source(fixed_code) + validate_testimonial_source(fixed_code, extraction)
+        new_errors = _validate_tsx_source(fixed_code) + validate_testimonial_source(
+            fixed_code, extraction
+        )
 
         if not new_errors:
             logger.info("Validation retry succeeded on attempt %d", attempt + 1)
@@ -941,7 +977,9 @@ def _build_refinement_prompt(
     extraction: ExtractionSnapshot | None = None,
 ) -> str:
     """Build a prompt for targeted in-place edits to existing generated code."""
-    testimonial_policy = _testimonial_policy(extraction) + "\n" + brand_color_policy(extraction)
+    testimonial_policy = (
+        _testimonial_policy(extraction) + "\n" + brand_color_policy(extraction)
+    )
     if is_html:
         return f"""You are editing an existing HTML landing page. Apply the requested changes precisely and return the complete modified code.
 
@@ -1019,11 +1057,17 @@ async def refine_landing_page_code(
         max_tokens=32768,
     )
 
-    source_code = enforce_source_footer_year(_extract_tsx_code(response)) if not is_html_variant else _extract_html_code(response)
+    source_code = (
+        enforce_source_footer_year(_extract_tsx_code(response))
+        if not is_html_variant
+        else _extract_html_code(response)
+    )
 
     # Only validate TSX for Next.js sites, skip for HTML variants
     if not is_html_variant:
-        validation_errors = _validate_tsx_source(source_code) + validate_testimonial_source(source_code, extraction)
+        validation_errors = _validate_tsx_source(
+            source_code
+        ) + validate_testimonial_source(source_code, extraction)
         if validation_errors:
             logger.warning(
                 f"TSX validation errors on refinement attempt: {validation_errors}"
@@ -1040,15 +1084,23 @@ async def refine_landing_page_code(
     if is_html_variant:
         from bs4 import BeautifulSoup
         from app.core.static_html_generator import _insert_before_or_append
+
         if not re.search(r"</html\s*>", source_code, re.I):
             return {"success": False, "error": "Refined HTML is incomplete"}
         source_code = enforce_html_testimonials(source_code, extraction)
         source_code = enforce_html_footer_year(source_code)
-        source_code = _insert_before_or_append(source_code, "</head>", f"<style>{static_safety_css(extraction)}</style>")
+        source_code = _insert_before_or_append(
+            source_code, "</head>", f"<style>{static_safety_css(extraction)}</style>"
+        )
         for script in BeautifulSoup(source_code, "html.parser").find_all("script"):
-            if not script.get("src") and script.get("type", "") not in {"application/ld+json", "application/json"}:
+            if not script.get("src") and script.get("type", "") not in {
+                "application/ld+json",
+                "application/json",
+            }:
                 await compiler.validate_javascript(script.get_text())
-        logger.info(f"HTML variant {variant_type} refined successfully for site {site_id}")
+        logger.info(
+            f"HTML variant {variant_type} refined successfully for site {site_id}"
+        )
         return {
             "success": True,
             "sourceCode": source_code,
@@ -1077,7 +1129,9 @@ async def refine_landing_page_code(
                 }
 
             try:
-                bundle_url = _upload_bundle_to_s3(bundle_code, css_code, site_id, extraction)
+                bundle_url = _upload_bundle_to_s3(
+                    bundle_code, css_code, site_id, extraction
+                )
             except Exception as upload_error:
                 logger.error(
                     f"Failed to upload refined bundle for site {site_id}: {upload_error}"

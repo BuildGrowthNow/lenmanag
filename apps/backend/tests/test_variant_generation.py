@@ -26,9 +26,14 @@ class TestVariantStrategies:
         """Test that variant strategies have all required fields."""
         strategies = get_variant_strategies()
 
-        assert len(strategies) == 3, "Should have 3 HTML variant strategies"
+        assert len(strategies) == 4, "Should have 4 HTML variant strategies"
 
-        expected_variants: list[VariantType] = ["html_v1", "html_v2", "html_v3"]
+        expected_variants: list[VariantType] = [
+            "html_v1",
+            "html_v2",
+            "html_v3",
+            "html_v4",
+        ]
         for variant_type in expected_variants:
             assert variant_type in strategies, f"Missing strategy for {variant_type}"
 
@@ -59,7 +64,7 @@ class TestVariantStrategies:
         positions = [s["variantPosition"] for s in strategies.values()]
 
         assert len(positions) == len(set(positions)), "Positions must be unique"
-        assert sorted(positions) == [1, 2, 3], "Positions should be 1, 2, 3"
+        assert sorted(positions) == [1, 2, 3, 4], "Positions should be 1, 2, 3, 4"
 
     def test_industry_specific_strategies_consulting(self) -> None:
         """Test that consulting industry gets modified v3 strategy."""

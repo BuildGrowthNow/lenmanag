@@ -819,7 +819,18 @@ function LeadRow({ lead, onArchive }: { lead: LeadListItem; onArchive: (id: stri
         <Link href={`/app/leads/${lead.id}`} className="font-medium text-text hover:text-accent transition-colors">
           {lead.companyName || <span className="text-muted italic">No name</span>}
         </Link>
-        <div className="mt-1 text-xs text-muted">{lead.normalizedDomain}</div>
+        <div className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+          <span>{lead.normalizedDomain}</span>
+          {lead.duplicateMergeCount > 0 && (
+            <span
+              title={`${lead.duplicateMergeCount} duplicate import${lead.duplicateMergeCount === 1 ? "" : "s"} merged into this lead`}
+            >
+              <Badge className="border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-200">
+                ×{lead.duplicateMergeCount} merged
+              </Badge>
+            </span>
+          )}
+        </div>
       </div>
       {/* Stage */}
       <div className="flex items-start pt-0.5">

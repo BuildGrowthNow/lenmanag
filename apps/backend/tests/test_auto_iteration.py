@@ -9,7 +9,18 @@ from app.core.mongo import get_database
 from app.core.sites import site_repository
 from app.schemas.lead import LeadUpsertRequest
 
+from tests.conftest import requires_live_llm
 
+
+def _brief_llm_stub() -> AsyncMock:
+    """LLM stub for brief generation; this test targets iteration, not copy."""
+    client = AsyncMock()
+    client.generate_text = AsyncMock(return_value="{}")
+    client.extract_json_from_response = lambda _: {}  # type: ignore[method-assign]
+    return client
+
+
+@requires_live_llm
 @pytest.mark.asyncio
 async def test_automatic_second_pass_visual_redesign_iteration():
     """Automatic second-pass iteration applies refined premium components without manual refinement flags."""
@@ -67,7 +78,10 @@ async def test_automatic_second_pass_visual_redesign_iteration():
         await database["site_extractions"].insert_one(extraction_doc)
 
         # Create and approve a brief so generation is allowed
-        brief = await lead_repository.create_master_brief(site_id)
+        with patch(
+            "app.core.master_brief.get_llm_client", return_value=_brief_llm_stub()
+        ):
+            brief = await lead_repository.create_master_brief(site_id)
         assert brief is not None
         await lead_repository.approve_master_brief(site_id, approved_by="tester")
 

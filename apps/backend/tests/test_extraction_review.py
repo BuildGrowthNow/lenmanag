@@ -1,10 +1,19 @@
 from datetime import datetime, timezone
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from app.core.leads import lead_repository
 from app.core.mongo import get_database
 from app.schemas.lead import LeadUpsertRequest
+
+
+def _mock_brief_llm() -> AsyncMock:
+    """LLM stub for brief generation; tests target approval gating, not copy."""
+    client = AsyncMock()
+    client.generate_text = AsyncMock(return_value="{}")
+    client.extract_json_from_response = lambda _: {}  # type: ignore[method-assign]
+    return client
 
 
 @pytest.mark.asyncio
@@ -155,8 +164,8 @@ async def test_list_pages_returns_empty_for_no_extraction():
 
 
 @pytest.mark.asyncio
-async def test_approve_brief_blocked_by_critical_gaps():
-    """Test that brief approval is blocked when critical extraction gaps exist."""
+async def test_approve_brief_succeeds_despite_critical_gaps():
+    """Approval is advisory-gated: critical gaps do not block, but missing briefs raise."""
 
     # Create a lead
     req = LeadUpsertRequest(companyName="Test Co 3", websiteUrl="https://example3.com")
@@ -200,16 +209,26 @@ async def test_approve_brief_blocked_by_critical_gaps():
     database = get_database()
     await database["site_extractions"].insert_one(extraction_doc)
 
-    # Create a brief
-    brief = await lead_repository.create_master_brief(lead_id)
+    # Create a brief (LLM mocked; these tests target approval gating, not copy)
+    with patch("app.core.master_brief.get_llm_client", return_value=_mock_brief_llm()):
+        brief = await lead_repository.create_master_brief(lead_id)
     assert brief is not None
 
-    # Attempt to approve brief with critical gaps should raise ValueError
-    try:
-        await lead_repository.approve_master_brief(lead_id, approved_by="tester")
-        assert False, "Expected ValueError for critical gaps"
-    except ValueError as exc:
-        assert str(exc) == "brief_requires_critical_gaps_resolved"
+    # Approval is no longer hard-blocked by critical gaps: gating is advisory
+    # (the admin UI surfaces missing/stale/failed extraction before edits), and
+    # the auto-approval pipeline must be able to proceed. Approving records the
+    # approval and returns the approved brief.
+    approved = await lead_repository.approve_master_brief(lead_id, approved_by="tester")
+    assert approved is not None
+    assert approved.approvalState == "approved"
+    assert approved.approvedBy == "tester"
+    assert approved.approvedAt is not None
+
+    # The hard error contract that remains: approving without a lead/brief.
+    with pytest.raises(ValueError, match="no_existing_brief"):
+        await lead_repository.approve_master_brief(
+            "missing-lead-id", approved_by="tester"
+        )
 
 
 @pytest.mark.asyncio
@@ -271,8 +290,9 @@ async def test_approve_brief_succeeds_without_critical_gaps():
     database = get_database()
     await database["site_extractions"].insert_one(extraction_doc)
 
-    # Create a brief
-    brief = await lead_repository.create_master_brief(lead_id)
+    # Create a brief (LLM mocked; these tests target approval gating, not copy)
+    with patch("app.core.master_brief.get_llm_client", return_value=_mock_brief_llm()):
+        brief = await lead_repository.create_master_brief(lead_id)
     assert brief is not None
 
     # Approve brief should succeed with non-critical gaps

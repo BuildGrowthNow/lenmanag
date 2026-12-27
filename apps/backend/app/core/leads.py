@@ -89,7 +89,8 @@ def _normalize_input_url(raw_url: str) -> tuple[str, str]:
 
     normalized = parsed._replace(
         scheme=parsed.scheme.lower() or "https",
-        netloc=(parsed.hostname or "").lower() + (f":{parsed.port}" if parsed.port else ""),
+        netloc=(parsed.hostname or "").lower()
+        + (f":{parsed.port}" if parsed.port else ""),
         path=parsed.path.rstrip("/") or "",
         params="",
         query="",
@@ -266,6 +267,7 @@ def _lead_doc_to_detail(
         notes=doc.get("notes"),
         generationTypes=doc.get("generationTypes", ["nextjs"]),
         missingFields=list(doc.get("missingFields", [])),
+        duplicateMergeCount=int(doc.get("duplicateMergeCount", 0)),
         version=int(doc.get("version", 1)),
         latestJob=latest_job,
         jobs=[_job_doc_to_summary(job) for job in (jobs or [])],
@@ -297,6 +299,7 @@ def _lead_doc_to_list_item(
         industry=doc.get("industry"),
         notes=doc.get("notes"),
         missingFields=list(doc.get("missingFields", [])),
+        duplicateMergeCount=int(doc.get("duplicateMergeCount", 0)),
         version=int(doc.get("version", 1)),
         latestJob=_job_doc_to_summary(latest_job) if latest_job else None,
         redesignSlug=doc.get("redesignSlug"),
@@ -474,6 +477,7 @@ def _merge_lead_doc(
     existing: dict[str, Any], incoming: dict[str, Any]
 ) -> dict[str, Any]:
     merged = dict(existing)
+    merged["duplicateMergeCount"] = int(existing.get("duplicateMergeCount", 0)) + 1
     merged["sourceRefs"] = list(existing.get("sourceRefs", [])) + list(
         incoming.get("sourceRefs", [])
     )
@@ -1537,10 +1541,7 @@ class LeadRepository:
         database = get_database()
         if database is None:
             async with self._memory_lock:
-                return [
-                    doc["id"]
-                    for doc in self._memory.values()
-                ]
+                return [doc["id"] for doc in self._memory.values()]
         cursor = database["leads"].find({}, {"id": 1})
         docs = await cursor.to_list(length=None)
         return [str(doc["id"]) for doc in docs if doc.get("id")]

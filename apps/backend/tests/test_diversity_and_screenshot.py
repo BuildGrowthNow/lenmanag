@@ -14,6 +14,16 @@ from app.core.screenshot_comparator import ScreenshotComparator
 from app.schemas.lead import LeadUpsertRequest
 from app.schemas.site import BrandTokens, CtaStrategy, GeneratedSite, HeroVariant
 
+from tests.conftest import requires_live_llm
+
+
+def _brief_llm_stub() -> AsyncMock:
+    """LLM stub for brief generation; tests target screenshots, not copy."""
+    client = AsyncMock()
+    client.generate_text = AsyncMock(return_value="{}")
+    client.extract_json_from_response = lambda _: {}  # type: ignore[method-assign]
+    return client
+
 
 def test_theme_diversity_constraint():
     """Test that theme diversity constraint enforces limits with realistic batch sizes."""
@@ -664,6 +674,7 @@ def test_diversity_score_computation():
     assert score < 50
 
 
+@requires_live_llm
 def test_phase17_screenshot_qa_and_improvement_brief():
     """End-to-end test: screenshot QA stores screenshotRefs and auto-improvement brief.
 
@@ -727,7 +738,11 @@ def test_phase17_screenshot_qa_and_improvement_brief():
         await database["site_extractions"].insert_one(extraction_doc)
 
         # Create and approve a brief so generation is allowed
-        brief = await lead_repository.create_master_brief(site_id)
+        with patch(
+            "app.core.master_brief.get_llm_client",
+            return_value=_brief_llm_stub(),
+        ):
+            brief = await lead_repository.create_master_brief(site_id)
         assert brief is not None
         await lead_repository.approve_master_brief(site_id, approved_by="tester")
 

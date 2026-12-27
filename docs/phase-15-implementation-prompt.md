@@ -8,9 +8,9 @@ Phase 15 focuses on making the generated preview production-ready by turning ext
 
 This phase builds on the extraction, brief, and preview generation work from earlier phases. The goal is to close the gap between a working preview generator and a production-quality redesign engine that delivers branded, high-end layouts and verifies them with a screenshot review loop.
 
-## Status: ❌ Not started
+## Status: ✅ Complete
 
-> Current codebase already includes partial infrastructure for this phase: `visualRedesign` schema support, `generate_visual_redesign_brief` integration, component-driven preview rendering, preview metadata fields, a public preview URL model, and placeholder screenshot metadata storage. What remains is the real screenshot capture + Gemini vision QA loop and tying quality results to preview completion.
+> Implemented and superseded the placeholder infrastructure: real Playwright screenshot capture, Gemini Vision QA scoring, single automatic improvement pass, and public preview URLs tied to quality results. See `PHASE-15-COMPLETE.md` and `PHASE-15-DELIVERABLES.md`; the loop was extended further in Phases 16–17.
 
 ## Goal
 

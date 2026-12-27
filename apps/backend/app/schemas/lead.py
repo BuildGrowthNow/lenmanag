@@ -149,6 +149,7 @@ class LeadListItem(BaseModel):
     industry: Optional[str] = None
     notes: Optional[str] = None
     missingFields: list[str] = Field(default_factory=list)
+    duplicateMergeCount: int = 0
     version: int
     latestJob: Optional[JobSummary] = None
     redesignSlug: Optional[str] = None
@@ -176,6 +177,7 @@ class LeadDetail(BaseModel):
     notes: Optional[str] = None
     generationTypes: list[GenerationType] = Field(default=["nextjs"])
     missingFields: list[str] = Field(default_factory=list)
+    duplicateMergeCount: int = 0
     version: int
     latestJob: Optional[JobSummary] = None
     jobs: list[JobSummary] = Field(default_factory=list)

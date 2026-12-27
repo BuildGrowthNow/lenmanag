@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import asyncio
+from unittest.mock import AsyncMock, patch
 
 from app.core.leads import lead_repository
 from app.core.mongo import get_database
@@ -7,7 +8,18 @@ from app.core.sites import site_repository, THEME_LIBRARY
 from app.schemas.lead import LeadUpsertRequest
 from app.schemas.site import SiteOverrideCreateRequest
 
+from tests.conftest import requires_live_llm
 
+
+def _mock_brief_llm() -> AsyncMock:
+    """LLM stub for brief generation; this test targets overrides, not copy."""
+    client = AsyncMock()
+    client.generate_text = AsyncMock(return_value="{}")
+    client.extract_json_from_response = lambda _: {}  # type: ignore[method-assign]
+    return client
+
+
+@requires_live_llm
 def test_operator_theme_override_applied():
     async def run_test():
         # Create a lead on a distinct domain to avoid cross-test collisions
@@ -55,7 +67,10 @@ def test_operator_theme_override_applied():
         await database["site_extractions"].insert_one(extraction_doc)
 
         # Create and approve a brief so generation is allowed
-        brief = await lead_repository.create_master_brief(site_id)
+        with patch(
+            "app.core.master_brief.get_llm_client", return_value=_mock_brief_llm()
+        ):
+            brief = await lead_repository.create_master_brief(site_id)
         assert brief is not None
         await lead_repository.approve_master_brief(site_id, approved_by="tester")
 

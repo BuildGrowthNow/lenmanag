@@ -26,7 +26,12 @@ def compact_extraction_for_storage(payload: dict[str, Any]) -> dict[str, Any]:
             # Keep attribution context so a designer's footer email remains
             # distinguishable from a business contact after HTML truncation.
             contacts = "\n".join(
-                "<div>" + escape(a.parent.get_text(" ", strip=True)[:3_000]) + str(a) + "</div>"
+                "<div>"
+                + escape(
+                    (a.parent.get_text(" ", strip=True) if a.parent else "")[:3_000]
+                )
+                + str(a)
+                + "</div>"
                 for a in soup.select('a[href^="tel:"], a[href^="mailto:"]')
             )
             for node in soup(["script", "style", "noscript"]):
@@ -35,10 +40,17 @@ def compact_extraction_for_storage(payload: dict[str, Any]) -> dict[str, Any]:
             page["rawHtmlTruncated"] = True
 
     list_limits = {
-        "links": 300, "playwrightLinks": 300, "playwrightImages": 120,
-        "assets": 120, "sections": 80, "sectionInventory": 80,
-        "sitemapUrls": 500, "sourceCitations": 500, "citations": 40,
-        "imageUrls": 120, "assetUrls": 120,
+        "links": 300,
+        "playwrightLinks": 300,
+        "playwrightImages": 120,
+        "assets": 120,
+        "sections": 80,
+        "sectionInventory": 80,
+        "sitemapUrls": 500,
+        "sourceCitations": 500,
+        "citations": 40,
+        "imageUrls": 120,
+        "assetUrls": 120,
     }
     text_limits = {"html": 2_000, "cleanedText": 20_000, "text": 3_000}
 
@@ -46,11 +58,13 @@ def compact_extraction_for_storage(payload: dict[str, Any]) -> dict[str, Any]:
         if isinstance(value, dict):
             return {name: trim(item, name) for name, item in value.items()}
         if isinstance(value, list):
-            return [trim(item, key) for item in value[:list_limits.get(key, len(value))]]
+            return [
+                trim(item, key) for item in value[: list_limits.get(key, len(value))]
+            ]
         if isinstance(value, str):
             if value.startswith("data:") and len(value) > 10_000:
                 return ""
-            return value[:text_limits.get(key, len(value))]
+            return value[: text_limits.get(key, len(value))]
         return value
 
     compact = trim(compact)

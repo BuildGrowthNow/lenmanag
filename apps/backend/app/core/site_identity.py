@@ -95,8 +95,8 @@ Requirements:
             prompt=prompt, temperature=0.75, max_tokens=500
         )
         data = llm.extract_json_from_response(response)
-        name = str(data.get("name", "")).strip().strip('"\'')
-        description = str(data.get("description", "")).strip().strip('"\'')
+        name = str(data.get("name", "")).strip().strip("\"'")
+        description = str(data.get("description", "")).strip().strip("\"'")
         if not name or not description:
             raise ValueError("AI response omitted the site name or description")
         generic_names = {

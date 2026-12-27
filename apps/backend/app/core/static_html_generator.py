@@ -19,7 +19,16 @@ from botocore.exceptions import ClientError
 
 from app.core.config import get_settings
 from app.core.compiler_client import get_compiler_client
-from app.core.generation_policy import FOOTER_YEAR_POLICY, apply_brief_policy, brand_color_policy, enforce_html_footer_year, enforce_html_testimonials, enforce_source_font_stylesheets, source_testimonials, static_safety_css
+from app.core.generation_policy import (
+    FOOTER_YEAR_POLICY,
+    apply_brief_policy,
+    brand_color_policy,
+    enforce_html_footer_year,
+    enforce_html_testimonials,
+    enforce_source_font_stylesheets,
+    source_testimonials,
+    static_safety_css,
+)
 from app.core.llm import get_llm_client
 from app.core.source_content import enforce_html_source_contacts, source_content_policy
 from app.core.verified_images import verified_image_catalog, enforce_image_catalog
@@ -53,11 +62,16 @@ async def generate_static_html(
     prompt = _build_static_html_prompt(master_brief, extraction, variant_type)
     prompt += "\n" + FOOTER_YEAR_POLICY
     prompt += "\n" + source_content_policy(extraction)
-    prompt += "\nVERIFIED SOURCE PHOTOGRAPHS (use only these exact URLs; match subjects to descriptions):\n" + json.dumps(images)
+    prompt += (
+        "\nVERIFIED SOURCE PHOTOGRAPHS (use only these exact URLs; match subjects to descriptions):\n"
+        + json.dumps(images)
+    )
     prompt += "\nIf no appropriate photograph exists, use CSS shapes, typography and gradients. Do not invent project locations, team identities or image URLs."
     html_content = css_content = ""
     for attempt in range(2):
-        response = await llm.generate_text(prompt=prompt, temperature=0.7, max_tokens=32768)
+        response = await llm.generate_text(
+            prompt=prompt, temperature=0.7, max_tokens=32768
+        )
         try:
             html_content = _extract_complete_block(response, "html")
             css_content = _extract_complete_block(response, "css")
@@ -74,7 +88,9 @@ async def generate_static_html(
     html_content = enforce_html_testimonials(html_content, extraction)
     html_content = enforce_html_footer_year(html_content)
     html_content = enforce_html_source_contacts(html_content, extraction)
-    html_content, css_content = enforce_source_font_stylesheets(html_content, css_content, extraction)
+    html_content, css_content = enforce_source_font_stylesheets(
+        html_content, css_content, extraction
+    )
     html_content, css_content = enforce_image_catalog(html_content, css_content, images)
     document = BeautifulSoup(html_content, "html.parser")
     for script in list(document.find_all("script")):
@@ -87,7 +103,9 @@ async def generate_static_html(
     js_prompt = _build_javascript_prompt(html_content) + "\n" + FOOTER_YEAR_POLICY
     js_content = ""
     for attempt in range(2):
-        response = await llm.generate_text(prompt=js_prompt, temperature=0.3, max_tokens=8192)
+        response = await llm.generate_text(
+            prompt=js_prompt, temperature=0.3, max_tokens=8192
+        )
         try:
             js_content = _extract_complete_block(response, "javascript")
             await get_compiler_client().validate_javascript(js_content)
@@ -237,7 +255,11 @@ def _rewrite_asset_tags(
             )
 
         inline_tag = "style" if tag_name == "link" else "script"
-        safe_content = re.sub(r"</script", r"<\\/script", content, flags=re.I) if inline_tag == "script" else content
+        safe_content = (
+            re.sub(r"</script", r"<\\/script", content, flags=re.I)
+            if inline_tag == "script"
+            else content
+        )
         return f"<{inline_tag}>\n{safe_content}\n</{inline_tag}>"
 
     return tag_pattern.sub(replace_tag, html), attached
@@ -256,7 +278,7 @@ def _insert_before_or_append(html: str, closing_tag: str, content: str) -> str:
     match = re.search(re.escape(closing_tag), html, re.IGNORECASE)
     if not match:
         return f"{html}\n{content}"
-    return f"{html[:match.start()]}{content}\n{html[match.start():]}"
+    return f"{html[: match.start()]}{content}\n{html[match.start() :]}"
 
 
 def _build_static_html_prompt(
@@ -272,7 +294,8 @@ def _build_static_html_prompt(
         for section in brief.sections
         if extracted_testimonials
         or not any(
-            term in " ".join(
+            term
+            in " ".join(
                 [
                     section.purpose,
                     section.headline,
@@ -325,7 +348,9 @@ def _build_static_html_prompt(
     font_family = brief.brandAssets.fontFamily or "system-ui, sans-serif"
 
     # Get company name
-    company_name = extraction.summary.companyName or (urlsplit(extraction.canonicalWebsiteUrl or "").hostname or "Company")
+    company_name = extraction.summary.companyName or (
+        urlsplit(extraction.canonicalWebsiteUrl or "").hostname or "Company"
+    )
     # Kept outside the f-string so pyright doesn't misparse the JS object literal syntax
     _animation_notes = (
         "Scroll-triggered animations using IntersectionObserver — important rules:\n"
@@ -451,8 +476,12 @@ Generate high-quality, production-ready code that implements this brief faithful
 
 
 def _extract_complete_block(response: str, language: str) -> str:
-    languages = r"(?:javascript|js)" if language == "javascript" else re.escape(language)
-    match = re.search(rf"```{languages}\s*\n(.*?)\n```", response, re.DOTALL | re.IGNORECASE)
+    languages = (
+        r"(?:javascript|js)" if language == "javascript" else re.escape(language)
+    )
+    match = re.search(
+        rf"```{languages}\s*\n(.*?)\n```", response, re.DOTALL | re.IGNORECASE
+    )
     if not match:
         raise ValueError(f"No {language.upper()} code block or truncated block")
     content = match.group(1).strip()
@@ -463,13 +492,19 @@ def _extract_complete_block(response: str, language: str) -> str:
 
 def _parse_llm_response(response: str) -> tuple[str, str, str]:
     """Legacy three-block parser: incomplete assets must never be published."""
-    return tuple(_extract_complete_block(response, lang) for lang in ("html", "css", "javascript"))
+    return tuple(
+        _extract_complete_block(response, lang)
+        for lang in ("html", "css", "javascript")
+    )
 
 
 def _build_javascript_prompt(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
-    manifest = [{"tag": node.name, "attributes": node.attrs}
-                for node in soup.find_all(True) if node.name not in {"meta", "link", "script", "style"}]
+    manifest = [
+        {"tag": node.name, "attributes": node.attrs}
+        for node in soup.find_all(True)
+        if node.name not in {"meta", "link", "script", "style"}
+    ]
     return """Generate concise, complete vanilla browser JavaScript for this DOM.
 Return ONE closed ```javascript code block. Do not output HTML or CSS.
 Implement mobile navigation, form validation, anchor scrolling, and optional scroll enhancements.

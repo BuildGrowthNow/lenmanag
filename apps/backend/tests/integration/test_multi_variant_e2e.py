@@ -317,20 +317,26 @@ class TestVariantAPIIntegration:
 
     @pytest.mark.asyncio
     async def test_variant_slug_uniqueness(self) -> None:
-        """Test that variant slugs are unique for the same lead."""
+        """Variant slugs stay unique per lead via explicit variant numbers."""
         from app.core.sites import SiteRepository
 
         repo = SiteRepository.__new__(SiteRepository)
 
+        # Production reserves sequential variant numbers per lead, so slugs
+        # cannot collide across variant types.
         slugs = [
-            repo._generate_variant_slug("lead1", "html_v1", "Test"),
-            repo._generate_variant_slug("lead1", "html_v2", "Test"),
-            repo._generate_variant_slug("lead1", "html_v3", "Test"),
-            repo._generate_variant_slug("lead1", "nextjs", "Test"),
+            repo._generate_variant_slug("lead1", "html_v1", "Test", variant_number=1),
+            repo._generate_variant_slug("lead1", "html_v2", "Test", variant_number=2),
+            repo._generate_variant_slug("lead1", "html_v3", "Test", variant_number=3),
+            repo._generate_variant_slug("lead1", "nextjs", "Test", variant_number=4),
         ]
 
         # All slugs should be unique
         assert len(slugs) == len(set(slugs))
+        assert slugs == ["testsit-v1", "testsit-v2", "testsit-v3", "testsit-v4"]
+
+        # The type-derived fallback still maps html variants to their version.
+        assert repo._generate_variant_slug("lead1", "html_v2", "Test") == "testsit-v2"
 
     @pytest.mark.asyncio
     async def test_variant_ordering(self) -> None:

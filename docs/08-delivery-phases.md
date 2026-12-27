@@ -1,4 +1,4 @@
-# Delivery Phases
+﻿# Delivery Phases
 
 ## Phase 0: Product Definition
 
@@ -44,7 +44,7 @@ Exit criteria:
 
 **Details**
 
-Phase 0 artifacts live entirely in documentation today and are considered stable enough to guide implementation. The missing work is mostly meta-governance—formalizing how traceability stays enforced as new entities are added.
+Phase 0 artifacts live entirely in documentation today and are considered stable enough to guide implementation. The missing work is mostly meta-governanceâ€”formalizing how traceability stays enforced as new entities are added.
 
 ## Phase 1: Internal Shell
 
@@ -77,14 +77,14 @@ Exit criteria:
 
 **Checklist**
 
-- [x] Next.js admin shell with login redirect and protected `/nsa` routes (`apps/web/src/app/page.tsx`, `middleware.ts`).
-- [x] Allowlist auth + session cookies served by FastAPI (`apps/backend/app/api/auth.py`).
+- [x] Next.js admin shell with login redirect and protected `/app` routes (`apps/web/src/app/page.tsx`, `middleware.ts`).
+- [x] Allowlist auth + JWT access tokens served by FastAPI (`apps/backend/app/api/auth.py`, `app/api/users.py`).
 - [x] Shell states + navigation scaffolding (`components/shell/*`, `components/state/*`).
-- [ ] Production-ready secrets and HTTPS cookie settings (currently `secure=False`).
+- [x] Production-ready auth secrets: auth moved from session cookies to JWTs; production runs with a strong non-default `JWT_SECRET` (verified on the server), and the in-code default only applies to local dev.
 
 **Details**
 
-The internal shell is functional for trusted operators: the UI loads, auth works against the FastAPI backend, and placeholder panels communicate future work. Hardening session security for deployment (HTTPS-only cookies, secret rotation) remains open.
+The internal shell is functional for trusted operators: the UI loads, allowlist + JWT auth works against the FastAPI backend, and navigation matches the documented route map. The original session-cookie concern (`secure=False`) no longer applies since cookies were removed in favor of Bearer tokens; token signing uses the production secret.
 
 ## Phase 2: Lead Intake
 
@@ -118,13 +118,13 @@ Exit criteria:
 **Checklist**
 
 - [x] Lead CRUD, CSV import, pagination, filtering APIs (`app/api/leads.py`, `app/api/jobs.py`).
-- [x] NSA lead workspace with manual form, CSV upload, job visibility, and pagination (`apps/web/src/app/nsa/leads/page.tsx`).
-- [ ] Persistent Mongo storage wired for every lead/job action (local memory fallback still used when Mongo env vars are empty).
-- [ ] Duplicate detection UI cues beyond import summaries.
+- [x] Lead workspace with manual form, CSV upload, job visibility, and pagination (`apps/web/src/app/app/leads/page.tsx`).
+- [x] Persistent Mongo storage for every lead/job action; the in-memory store is a deliberate fallback for environments without `MONGODB_URI` (production and docker-compose both run Mongo).
+- [x] Duplicate detection UI cues: merged leads carry `duplicateMergeCount`, surfaced as a badge in the leads list (`tests/test_lead_duplicates.py`).
 
 **Details**
 
-Operators can already enter leads manually or upload CSVs, observe job progress, and archive duplicates. The outstanding work is enabling a default Mongo deployment (so job/lead history survives restarts) and surfacing duplicate-merge prompts inline within the list view.
+Operators can enter leads manually or upload CSVs, observe job progress, and archive duplicates. Re-importing a known domain merges into the existing lead and increments `duplicateMergeCount`, which the leads list surfaces as a "×N merged" badge so absorbed duplicates stay visible beyond import summaries.
 
 ## Phase 3: Discovery and Extraction
 
@@ -163,12 +163,12 @@ Exit criteria:
 
 - [x] Deterministic crawler + brand cue extractor (`core/extraction.py`).
 - [x] Extraction/job endpoints on `/leads/{id}/extraction|pages` with audit logging (`app/api/leads.py`).
-- [ ] Background worker orchestration & retries (currently synchronous calls only).
-- [x] Extraction review UI showing page inventory, citations, and gap list (`apps/web/src/app/nsa/leads/[id]/extraction/page.tsx`, `apps/web/src/components/extraction-review-client.tsx`).
+- [x] Background worker orchestration & retries: extraction, generation, refinement, screenshots, and republish run as Celery tasks with exponential-backoff retries (`app/core/tasks.py`).
+- [x] Extraction review UI showing page inventory, citations, and gap list (`apps/web/src/app/app/leads/[id]/extraction/page.tsx`, `apps/web/src/components/extraction-review-client.tsx`).
 
 **Details**
 
-The backend can crawl and summarize up to six pages per site, storing citations and cues. Operators can now inspect individual pages, view per-page summaries with citations, see gap lists, and filter pages by status, confidence, and source. Brief approval is gated by critical extraction gaps. Background worker orchestration remains open.
+The backend can crawl and summarize up to six pages per site, storing citations and cues. Operators can now inspect individual pages, view per-page summaries with citations, see gap lists, and filter pages by status, confidence, and source. Brief approval is gated by critical extraction gaps. Extraction, generation, refinement, screenshot capture, and republish all run as Celery tasks with automatic retries (exponential backoff, max 3 attempts) in production.
 
 ## Phase 4: Briefing and Review
 
@@ -206,7 +206,7 @@ Exit criteria:
 
 **Details**
 
-Brief lifecycle logic exists on the server, but the UI still treats briefs as static data surfaced on the site page. A dedicated review workspace (edit form, diff of inferred vs. source-backed fields) is required to officially close Phase 4.
+Brief lifecycle logic exists on the server and the dedicated review workspace ships at `/app/leads/[id]/brief` (approval, feedback-driven refinement, inline viewing) plus `/app/sites/[id]/brief`, with extraction-health gating before edits.
 
 ## Phase 5: Design Generation
 
@@ -255,14 +255,14 @@ Exit criteria:
 **Checklist**
 
 - [x] Theme library, palette inference, hero/section generation, QA rubric, compare payloads (`core/sites.py`).
-- [x] Frontend site workspace showing preview metadata, QA states, compare + version history (`apps/web/src/app/nsa/sites/[id]/page.tsx`).
-- [ ] Real preview deployment + screenshot QA tooling (currently conceptual only).
+- [x] Frontend site workspace showing preview metadata, QA states, compare + version history (`apps/web/src/app/app/sites/[id]/page.tsx`).
+- [x] Real preview deployment + screenshot QA tooling: Playwright capture, Gemini Vision scoring, single auto-improvement pass, and quality gating before public publication (Phases 15–17).
 - [x] Export bundle generation and download surface.
 - [x] Operator override editor tied to regeneration commands.
 
 **Details**
 
-Backend structures exist for generated sites, versions, QA, and compare responses. Browser-based QA is still blocked on screenshot capture, but operator overrides and export payloads are production-backed: overrides can be created, disabled, and reapplied to regenerations, while exports capture destination metadata and a downloadable bundle history in the UI.
+Backend structures exist for generated sites, versions, QA, and compare responses. Browser-based QA captures full-page screenshots and stores `screenshotRefs` with a numeric `qualityScore`; low-scoring previews trigger one automatic improvement pass, and the public preview is only replaced after QA success. Operator overrides and export payloads are production-backed: overrides can be created, disabled, and reapplied to regenerations, while exports capture destination metadata and a downloadable bundle history in the UI.
 
 ## Phase 5.5: Operator Edit Loop
 
@@ -291,12 +291,12 @@ Exit criteria:
 **Checklist**
 
 - [x] Override editor UI/UX.
-- [x] Storage model for overrides (schema stubs exist but are unused).
-- [ ] Regenerate-from-overrides workflow & diff surfaces.
+- [x] Storage model for overrides (`SiteOverrideRecord` replayed on regeneration).
+- [x] Regenerate-from-overrides workflow & diff surfaces: regeneration replays approved overrides, override records show previous vs. new values inline, and `/compare/{leadId}` provides side-by-side visual comparison.
 
 **Details**
 
-Operators now have a dedicated edit workspace that lists overrides, allows structured creation, and supports disabling individual records while retaining the historical audit trail. Regeneration already replays approved overrides; diff tooling is still open.
+Operators now have a dedicated edit workspace that lists overrides, allows structured creation, and supports disabling individual records while retaining the historical audit trail. Regeneration replays approved overrides, each record displays its previous and current value, and the public compare page gives clients a visual side-by-side of variants.
 
 ## Phase 6: Outreach Preparation
 
@@ -334,7 +334,7 @@ Exit criteria:
 
 **Details**
 
-Drafts are generated per channel by the LLM with fallback copy, edited with tone presets, custom tone, CTA variant/position, and Calendly controls, and move through draft → edited → ready → sent states with reset support. The workspace loads the selected lead's approved brief and site variants directly, so generate actions, preview links, and copy review always reference the live preview. Channel character limits from `/messages/channels/{channel}/config` render as a live counter in the editor and are enforced by ready validation on the backend, covered by `tests/test_message_drafts.py`.
+Drafts are generated per channel by the LLM with fallback copy, edited with tone presets, custom tone, CTA variant/position, and Calendly controls, and move through draft â†’ edited â†’ ready â†’ sent states with reset support. The workspace loads the selected lead's approved brief and site variants directly, so generate actions, preview links, and copy review always reference the live preview. Channel character limits from `/messages/channels/{channel}/config` render as a live counter in the editor and are enforced by ready validation on the backend, covered by `tests/test_message_drafts.py`.
 
 ## Phase 15: Premium Preview Delivery and Refinement
 
@@ -414,7 +414,7 @@ Exit criteria:
 
 - [x] Analytics ingestion + aggregation repository stubs (`core/analytics.py`).
 - [x] API routes + auth for `/api/analytics/*` (router imported but endpoints not implemented yet).
-- [x] Frontend analytics dashboard (current page is a placeholder panel `apps/web/src/app/nsa/analytics/page.tsx`).
+- [x] Frontend analytics dashboard (current page is a placeholder panel `apps/web/src/app/app/analytics/page.tsx`).
 - [x] Client instrumentation in previews / admin actions.
 
 **Details**
@@ -466,7 +466,7 @@ Exit criteria:
 
 **Details**
 
-Operators now have a dedicated Scale surface (`/nsa/scale`) that consumes `/api/jobs/health`, surfaces stalled/failed jobs by type, and lets reviewers retry any job with audit-friendly notes. The QA review queue lives at `/nsa/review`, backed by `/api/sites/review-queue`, `/api/sites/:id/review`, and `/api/sites/:id/review/approve`: reviewers can load checklist-backed site records, add screenshot provenance, trigger regenerations, and push approved previews through the automation handoff flow. The review queue response now emits theme/palette diversity metrics plus automation readiness counts so palette drift and publish-ready previews stay visible; the UI highlights handoff-ready sites and the backend records explicit handoff metadata tied to each approval.
+Operators now have a dedicated Scale surface (`/app/scale`) that consumes `/api/jobs/health`, surfaces stalled/failed jobs by type, and lets reviewers retry any job with audit-friendly notes. The QA review queue lives at `/app/review`, backed by `/api/sites/review-queue`, `/api/sites/:id/review`, and `/api/sites/:id/review/approve`: reviewers can load checklist-backed site records, add screenshot provenance, trigger regenerations, and push approved previews through the automation handoff flow. The review queue response now emits theme/palette diversity metrics plus automation readiness counts so palette drift and publish-ready previews stay visible; the UI highlights handoff-ready sites and the backend records explicit handoff metadata tied to each approval.
 
 ## Implementation Order Recommendation
 

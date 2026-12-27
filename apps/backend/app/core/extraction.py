@@ -68,7 +68,8 @@ def normalize_site_url(raw_url: str) -> tuple[str, str]:
 
     normalized = parsed._replace(
         scheme=parsed.scheme.lower() or "https",
-        netloc=(parsed.hostname or "").lower() + (f":{parsed.port}" if parsed.port else ""),
+        netloc=(parsed.hostname or "").lower()
+        + (f":{parsed.port}" if parsed.port else ""),
         path=parsed.path.rstrip("/") or "",
         params="",
         query="",
@@ -934,7 +935,9 @@ def _playwright_fetch(url: str) -> dict[str, Any] | None:
                 try:
                     page.wait_for_load_state("networkidle", timeout=5000)
                 except Exception:
-                    logger.debug("Homepage remained busy while waiting for theme styles: %s", url)
+                    logger.debug(
+                        "Homepage remained busy while waiting for theme styles: %s", url
+                    )
                 page.evaluate("""async () => {
                     if (document.fonts) await Promise.race([
                         document.fonts.ready,
@@ -1240,11 +1243,15 @@ def _parse_html(body: str) -> PageSignals:
             author = card.select_one(".et_pb_testimonial_author")
             quote = content.get_text(" ", strip=True) if content else ""
             if len(quote) >= 30:
-                parser.signals.testimonials.append({
-                    "quote": quote,
-                    "authorName": author.get_text(" ", strip=True) if author else None,
-                    "confidence": 95,
-                })
+                parser.signals.testimonials.append(
+                    {
+                        "quote": quote,
+                        "authorName": author.get_text(" ", strip=True)
+                        if author
+                        else None,
+                        "confidence": 95,
+                    }
+                )
     return parser.signals
 
 
@@ -1486,11 +1493,17 @@ def _extract_brand_asset_cues(
         scored_logos: list[tuple[str, int, str]] = []
 
         for candidate in signals.logo_candidates[:10]:  # Limit to top 10 candidates
-            if candidate.startswith("data:") or candidate == "inline-svg" or re.search(
-                r"cookie|gdpr|poweredbt|termly|juicer|trustindex|recaptcha|cloudflare|"
-                r"linguist-flags|/assets/flags/|/wp-content/themes/bridge/img/logo(?:_|\.)|"
-                r"xpel[-_]authorised[-_]installer|specsavers[-_]logo|fensalogo|hpc[_-]reg[-_]logo|"
-                r"livro[_-]reclamacoes[_-]logo", candidate, re.I
+            if (
+                candidate.startswith("data:")
+                or candidate == "inline-svg"
+                or re.search(
+                    r"cookie|gdpr|poweredbt|termly|juicer|trustindex|recaptcha|cloudflare|"
+                    r"linguist-flags|/assets/flags/|/wp-content/themes/bridge/img/logo(?:_|\.)|"
+                    r"xpel[-_]authorised[-_]installer|specsavers[-_]logo|fensalogo|hpc[_-]reg[-_]logo|"
+                    r"livro[_-]reclamacoes[_-]logo",
+                    candidate,
+                    re.I,
+                )
             ):
                 continue
             candidate = urljoin(page_url, candidate)
@@ -1719,7 +1732,9 @@ def _capture_page_visuals(
                 }
             )
             context.set_default_timeout(8_000)
-            visual_page_limit = max(1, int(get_settings().extraction_visual_capture_max_pages))
+            visual_page_limit = max(
+                1, int(get_settings().extraction_visual_capture_max_pages)
+            )
             for page_index, url in enumerate(urls[:visual_page_limit]):
                 base_name = (
                     f"{page_index:02d}-{_safe_filename(urlparse(url).path or 'home')}"
@@ -1729,7 +1744,12 @@ def _capture_page_visuals(
                     page = context.new_page()
                     page.goto(url, wait_until="domcontentloaded", timeout=20000)
                     desktop_path = os.path.join(target_dir, f"{base_name}-desktop.png")
-                    page.screenshot(path=desktop_path, full_page=True, timeout=8_000, animations="disabled")
+                    page.screenshot(
+                        path=desktop_path,
+                        full_page=True,
+                        timeout=8_000,
+                        animations="disabled",
+                    )
                     capture.update(
                         {
                             "desktopScreenshotUrl": desktop_path,
@@ -1792,7 +1812,9 @@ def _capture_page_visuals(
                                 target_dir,
                                 f"{base_name}-section-{section_index:02d}.png",
                             )
-                            locator.screenshot(path=section_path, timeout=3_000, animations="disabled")
+                            locator.screenshot(
+                                path=section_path, timeout=3_000, animations="disabled"
+                            )
                             capture["sections"].append(
                                 {
                                     "index": section_index,
@@ -1811,7 +1833,12 @@ def _capture_page_visuals(
                         }
                     )
                     mobile_path = os.path.join(target_dir, f"{base_name}-mobile.png")
-                    page.screenshot(path=mobile_path, full_page=True, timeout=8_000, animations="disabled")
+                    page.screenshot(
+                        path=mobile_path,
+                        full_page=True,
+                        timeout=8_000,
+                        animations="disabled",
+                    )
                     capture["mobileScreenshotUrl"] = mobile_path
                     page.close()
                 except Exception as exc:
@@ -2097,27 +2124,65 @@ def crawl_website(
         brand_asset_cues.extend(_extract_brand_asset_cues(url, signals))
 
         if source == "homepage":
-            brand_asset_cues.extend(rendered_brand_cues(result.get("pageData") or {}, url))
+            brand_asset_cues.extend(
+                rendered_brand_cues(result.get("pageData") or {}, url)
+            )
             # Sites often keep their brand color in external CSS rather than theme-color metadata.
-            stylesheets = [asset["url"] for asset in page_data.get("assets", [])
-                           if asset.get("kind") == "stylesheet" and asset.get("url", "").startswith(("http://", "https://"))
-                           and not re.search(r"wp-content/plugins/|wp-includes/|website\.components\.|bootstrap|font-awesome|normalize|animate\.min", asset["url"], re.I)]
-            stylesheets.sort(key=lambda stylesheet: (
-                not bool(re.search(r"skin|custom|/themes/|versioned-site-css|/site\.css", stylesheet, re.I)),
-                not _same_origin(url, stylesheet),
-            ))
+            stylesheets = [
+                asset["url"]
+                for asset in page_data.get("assets", [])
+                if asset.get("kind") == "stylesheet"
+                and asset.get("url", "").startswith(("http://", "https://"))
+                and not re.search(
+                    r"wp-content/plugins/|wp-includes/|website\.components\.|bootstrap|font-awesome|normalize|animate\.min",
+                    asset["url"],
+                    re.I,
+                )
+            ]
+            stylesheets.sort(
+                key=lambda stylesheet: (
+                    not bool(
+                        re.search(
+                            r"skin|custom|/themes/|versioned-site-css|/site\.css",
+                            stylesheet,
+                            re.I,
+                        )
+                    ),
+                    not _same_origin(url, stylesheet),
+                )
+            )
             for stylesheet_url in list(dict.fromkeys(stylesheets))[:3]:
                 try:
-                    request = Request(stylesheet_url, headers={"User-Agent": BROWSER_USER_AGENT, "Accept": "text/css"})
-                    with urlopen(request, timeout=FETCH_TIMEOUT, context=ssl.create_default_context()) as response:
-                        css_body = response.read(256_000).decode("utf-8", errors="replace")
+                    request = Request(
+                        stylesheet_url,
+                        headers={
+                            "User-Agent": BROWSER_USER_AGENT,
+                            "Accept": "text/css",
+                        },
+                    )
+                    with urlopen(
+                        request,
+                        timeout=FETCH_TIMEOUT,
+                        context=ssl.create_default_context(),
+                    ) as response:
+                        css_body = response.read(256_000).decode(
+                            "utf-8", errors="replace"
+                        )
                     if not css_body.lstrip().startswith("<"):
-                        brand_asset_cues.extend(stylesheet_color_cues(css_body, stylesheet_url))
+                        brand_asset_cues.extend(
+                            stylesheet_color_cues(css_body, stylesheet_url)
+                        )
                 except (OSError, ValueError) as exc:
-                    logger.info("Source stylesheet unavailable for color extraction: %s", exc)
+                    logger.info(
+                        "Source stylesheet unavailable for color extraction: %s", exc
+                    )
             # Inline styles are equally authoritative source evidence.
-            for inline_css in re.findall(r"<style\b[^>]*>(.*?)</style\s*>", result.get("body") or "", re.I | re.S):
-                brand_asset_cues.extend(stylesheet_color_cues(inline_css[:256_000], url))
+            for inline_css in re.findall(
+                r"<style\b[^>]*>(.*?)</style\s*>", result.get("body") or "", re.I | re.S
+            ):
+                brand_asset_cues.extend(
+                    stylesheet_color_cues(inline_css[:256_000], url)
+                )
 
         # Collect enhanced extraction data from signals
         for testimonial in signals.testimonials:
@@ -2610,31 +2675,33 @@ def crawl_website(
         f"{len(unique_images)} categorized images"
     )
 
-    return compact_extraction_for_storage({
-        "crawlStatus": crawl_status,
-        "sitemapStatus": sitemap_status,
-        "canonicalWebsiteUrl": canonical_url,
-        "detectedWebsiteUrl": detected_url,
-        "pagesDiscovered": pages_discovered,
-        "pagesCrawled": pages_crawled,
-        "pageInventory": page_inventory,
-        "sourceCitations": source_citations,
-        "brandAssetCues": brand_asset_cues,
-        "assetManifest": asset_manifest[:120],
-        "sectionInventory": section_inventory[:80],
-        "visualCaptureSummary": visual_capture_summary,
-        "sitemapUrls": sitemap_urls,
-        "confidenceScore": confidence_score,
-        "gapItems": gaps,
-        "errors": errors,
-        "summary": summary,
-        "assetCacheStats": asset_cache_stats,
-        "crawlBudgetUsed": total_bytes_downloaded,
-        "crawlBudgetLimit": settings.crawl_budget_bytes,
-        "crawlTimeElapsedSeconds": int(time.time() - crawl_start),
-        # Enhanced extraction data
-        "extractedTestimonials": unique_testimonials[:20],
-        "extractedClientLogos": unique_client_logos[:30],
-        "extractedFonts": unique_fonts[:15],
-        "extractedImages": unique_images[:50],
-    })
+    return compact_extraction_for_storage(
+        {
+            "crawlStatus": crawl_status,
+            "sitemapStatus": sitemap_status,
+            "canonicalWebsiteUrl": canonical_url,
+            "detectedWebsiteUrl": detected_url,
+            "pagesDiscovered": pages_discovered,
+            "pagesCrawled": pages_crawled,
+            "pageInventory": page_inventory,
+            "sourceCitations": source_citations,
+            "brandAssetCues": brand_asset_cues,
+            "assetManifest": asset_manifest[:120],
+            "sectionInventory": section_inventory[:80],
+            "visualCaptureSummary": visual_capture_summary,
+            "sitemapUrls": sitemap_urls,
+            "confidenceScore": confidence_score,
+            "gapItems": gaps,
+            "errors": errors,
+            "summary": summary,
+            "assetCacheStats": asset_cache_stats,
+            "crawlBudgetUsed": total_bytes_downloaded,
+            "crawlBudgetLimit": settings.crawl_budget_bytes,
+            "crawlTimeElapsedSeconds": int(time.time() - crawl_start),
+            # Enhanced extraction data
+            "extractedTestimonials": unique_testimonials[:20],
+            "extractedClientLogos": unique_client_logos[:30],
+            "extractedFonts": unique_fonts[:15],
+            "extractedImages": unique_images[:50],
+        }
+    )

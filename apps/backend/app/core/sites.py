@@ -2345,7 +2345,9 @@ class SiteRepository:
         await database["generated_sites"].create_index("leadId")
         await database["generated_sites"].create_index("previewSlug")
         await database["generated_sites"].create_index("previewAliases")
-        await database["generated_sites"].create_index([("generationJobId", 1), ("variantType", 1)])
+        await database["generated_sites"].create_index(
+            [("generationJobId", 1), ("variantType", 1)]
+        )
         await database["generated_site_versions"].create_index("siteId")
         await database["generated_site_versions"].create_index(
             [("siteId", 1), ("version", -1)]
@@ -2713,11 +2715,12 @@ class SiteRepository:
                 if not doc:
                     # Fallback: treat site_id as a leadId and return lowest-position variant
                     candidates = [
-                        d for d in self._sites.values()
-                        if d.get("leadId") == site_id
+                        d for d in self._sites.values() if d.get("leadId") == site_id
                     ]
                     if candidates:
-                        doc = min(candidates, key=lambda d: d.get("variantPosition", 99))
+                        doc = min(
+                            candidates, key=lambda d: d.get("variantPosition", 99)
+                        )
                 if doc:
                     site = _site_doc_to_current(doc)
                     diffs = await self.get_override_diff(site.id)
@@ -2728,7 +2731,12 @@ class SiteRepository:
         if not doc:
             # Fallback: treat site_id as a leadId and return lowest-position variant
             lead_query: dict[str, Any] = {"leadId": site_id}
-            cursor = database["generated_sites"].find(lead_query).sort("variantPosition", 1).limit(1)
+            cursor = (
+                database["generated_sites"]
+                .find(lead_query)
+                .sort("variantPosition", 1)
+                .limit(1)
+            )
             docs = await cursor.to_list(length=1)
             doc = docs[0] if docs else None
         if doc:
@@ -2761,10 +2769,16 @@ class SiteRepository:
         if database is None:
             async with self._memory_lock:
                 for doc in self._sites.values():
-                    if doc.get("previewSlug") == slug or slug in doc.get("previewAliases", []) or doc.get("id") == slug:
+                    if (
+                        doc.get("previewSlug") == slug
+                        or slug in doc.get("previewAliases", [])
+                        or doc.get("id") == slug
+                    ):
                         return _site_doc_to_current(doc)
                 return None
-        doc = await database["generated_sites"].find_one({"$or": [{"previewSlug": slug}, {"previewAliases": slug}]})
+        doc = await database["generated_sites"].find_one(
+            {"$or": [{"previewSlug": slug}, {"previewAliases": slug}]}
+        )
         if doc is None:
             doc = await database["generated_sites"].find_one({"id": slug})
         return _site_doc_to_current(doc) if doc else None
@@ -3278,7 +3292,9 @@ class SiteRepository:
             updatedAt=_now(),
         )
 
-    def _default_brand_tokens(self, extraction: ExtractionSnapshot | None = None) -> BrandTokens:
+    def _default_brand_tokens(
+        self, extraction: ExtractionSnapshot | None = None
+    ) -> BrandTokens:
         """Return default brand tokens."""
         default_evidence = BriefEvidence(
             sourceKind="inferred",
@@ -3286,11 +3302,22 @@ class SiteRepository:
             confidence=50,
         )
         cue = primary_brand_cue(extraction)
-        primary_evidence = BriefEvidence(sourceKind="source_backed", inferenceLabel="Extracted primary brand color", confidence=cue.confidence,
-                                        references=[_asset_reference_from_cue(cue.model_dump())]) if cue else default_evidence
+        primary_evidence = (
+            BriefEvidence(
+                sourceKind="source_backed",
+                inferenceLabel="Extracted primary brand color",
+                confidence=cue.confidence,
+                references=[_asset_reference_from_cue(cue.model_dump())],
+            )
+            if cue
+            else default_evidence
+        )
         return BrandTokens(
             paletteMode="zinc",
-            primaryColor=SiteToken(value=normalize_color(cue.value) if cue else "#3b82f6", evidence=primary_evidence),
+            primaryColor=SiteToken(
+                value=normalize_color(cue.value) if cue else "#3b82f6",
+                evidence=primary_evidence,
+            ),
             secondaryColor=SiteToken(value="#64748b", evidence=default_evidence),
             accentColor=SiteToken(value="#f97316", evidence=default_evidence),
             backgroundColor=SiteToken(value="#0f172a", evidence=default_evidence),
@@ -4609,7 +4636,9 @@ class SiteRepository:
             "promptHistory": [
                 (r.model_dump() if hasattr(r, "model_dump") else r)
                 for r in (current.promptHistory or [])
-            ] if current else [],
+            ]
+            if current
+            else [],
             "isManuallyRefined": refinement_prompt_id is not None,
             "improvementRecommendations": None,
             "sourceCode": result.get("sourceCode"),
@@ -4624,28 +4653,27 @@ class SiteRepository:
         # generated design on first generation and every regeneration.
         from app.core.site_identity import generate_site_identity
 
-        existing_sites = await self.list_sites_by_lead(
-            lead.id, user_id=lead.user_id
-        )
+        existing_sites = await self.list_sites_by_lead(lead.id, user_id=lead.user_id)
         strategy = {
             "variantType": current.variantType if current else "nextjs",
             "designMode": master_brief.designMode or "editorial",
             "creativeBriefGuidance": master_brief.visualStyle,
             "inspirationKeywords": master_brief.creativeDirection.inspirationKeywords,
         }
-        site_doc["variantLabel"], site_doc["variantDescription"] = (
-            await generate_site_identity(
-                company_name=lead.companyName or extraction.summary.companyName,
-                industry=lead.industry,
-                strategy=strategy,
-                brief=master_brief,
-                site=site_doc,
-                existing_names=[
-                    existing.variantLabel
-                    for existing in existing_sites
-                    if existing.id != site_id
-                ],
-            )
+        (
+            site_doc["variantLabel"],
+            site_doc["variantDescription"],
+        ) = await generate_site_identity(
+            company_name=lead.companyName or extraction.summary.companyName,
+            industry=lead.industry,
+            strategy=strategy,
+            brief=master_brief,
+            site=site_doc,
+            existing_names=[
+                existing.variantLabel
+                for existing in existing_sites
+                if existing.id != site_id
+            ],
         )
 
         # Apply any active structured overrides to the site doc before persisting
@@ -5354,7 +5382,11 @@ class SiteRepository:
         self, sites: list[GeneratedSite]
     ) -> list[GeneratedSite]:
         """For sites with no sourceAttribution, fetch lead names in one batch query."""
-        missing = [s for s in sites if not s.sourceAttribution or not s.sourceAttribution.companyName]
+        missing = [
+            s
+            for s in sites
+            if not s.sourceAttribution or not s.sourceAttribution.companyName
+        ]
         if not missing:
             return sites
         lead_ids = list({s.leadId for s in missing})
@@ -5395,10 +5427,7 @@ class SiteRepository:
         query: dict[str, Any] = {}
         if database is None:
             async with self._memory_lock:
-                docs = [
-                    doc
-                    for doc in self._sites.values()
-                ]
+                docs = [doc for doc in self._sites.values()]
                 docs.sort(key=lambda item: item.get("updatedAt", _now()), reverse=True)
                 return [
                     _site_doc_to_current(doc) for doc in docs[offset : offset + limit]

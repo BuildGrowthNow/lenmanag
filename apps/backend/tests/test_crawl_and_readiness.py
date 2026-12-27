@@ -83,6 +83,11 @@ def test_crawl_website_sitemap_priority_and_budget(caplog):
                 self.sections = []
                 self.assets = []
                 self.body_text = []
+                self.canonical_url = None
+                self.font_files = []
+                self.testimonials = []
+                self.client_logos = []
+                self.categorized_images = []
 
         return Signals(body)
 
@@ -202,6 +207,11 @@ def test_crawl_website_no_sitemap_falls_back_to_internal_links():
                 self.sections = []
                 self.assets = []
                 self.body_text = []
+                self.canonical_url = None
+                self.font_files = []
+                self.testimonials = []
+                self.client_logos = []
+                self.categorized_images = []
 
         return Signals(body)
 
@@ -304,6 +314,11 @@ def test_crawl_website_brand_asset_cues_aggregated_and_assets_from_homepage_only
             self.sections = []
             self.assets = []
             self.body_text = []
+            self.canonical_url = None
+            self.font_files = []
+            self.testimonials = []
+            self.client_logos = []
+            self.categorized_images = []
 
     def fake_parse_html(body: str):
         sig = Signals(body)
